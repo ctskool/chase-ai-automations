@@ -1,6 +1,7 @@
 """
-smol.ai AI News RSS — the highest-leverage single source: machine-monitors
-~544 X accounts + 12 subreddits + top AI Discords daily (weekdays only).
+AI News RSS (smol.ai's newsletter, now published by Latent Space) — the
+highest-leverage single source: machine-monitors ~544 X accounts + 12
+subreddits + top AI Discords daily (weekdays only).
 """
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from email.utils import parsedate_to_datetime
 
 from common import http_get, strip_html, write_result
 
-FEED = "https://news.smol.ai/rss.xml"
+FEED = "https://latent.space/feeds/news.xml"
+CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
 
 
 def main() -> None:
@@ -19,12 +21,18 @@ def main() -> None:
         raw = http_get(FEED)
         root = ET.fromstring(raw)
         items = []
-        for it in root.iter("item"):
+        for n, it in enumerate(root.iter("item")):
             title = (it.findtext("title") or "").strip()
             link = (it.findtext("link") or "").strip()
             pub = (it.findtext("pubDate") or "").strip()
-            desc = strip_html(it.findtext("description") or "", 1200)
+            # description is one sentence with no roundup, so keep the newest issue whole
+            body = it.findtext("description") or ""
+            if n == 0:
+                body = f'{body} {it.findtext(CONTENT) or ""}'
+            desc = strip_html(body, 100000)
             items.append({"title": title, "link": link, "pubDate": pub, "summary": desc})
+        if not items:
+            raise ValueError("feed had no entries")
         items = items[:5]  # newest issues only
         status = "ok"
         # weekdays-only feed: flag stale if newest item > 4 days old
